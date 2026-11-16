@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::str::FromStr;
 
-use baad_utils::{debug, info};
+use baad_utils::{Progress, ProgressUnit, debug, info};
 use strum::EnumString;
 use tokio::fs;
 
@@ -68,13 +68,21 @@ pub async fn extract_zip(
 
     fs::create_dir_all(&dir).await?;
 
+    let progress = Progress::start(filename, "Extracting", ProgressUnit::Bytes, 0);
+
     for (name, mut buf) in zip.extract_all()? {
+        let written = buf.len() as u64;
+
         if flatbuffer && dump_bytes(&dir, &name, &mut buf, format).await? {
+            progress.advance(written);
             continue;
         }
 
         fs::write(dir.join(name), buf).await?;
+        progress.advance(written);
     }
+
+    progress.finish();
 
     info!(success = true, filename, "Extracted");
     Ok(())
@@ -95,13 +103,18 @@ pub async fn extract_pack(
 
     fs::create_dir_all(&dir).await?;
 
+    let progress = Progress::start(filename, "Extracting", ProgressUnit::Bytes, 0);
+
     for (name, data) in pack.entries() {
         let out = dir.join(name);
         if let Some(parent) = out.parent() {
             fs::create_dir_all(parent).await?;
         }
         fs::write(out, data).await?;
+        progress.advance(data.len() as u64);
     }
+
+    progress.finish();
 
     info!(success = true, filename, "Extracted");
     Ok(())

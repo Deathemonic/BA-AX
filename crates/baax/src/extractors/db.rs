@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use baad_utils::{debug, info, warn};
+use baad_utils::{Progress, ProgressUnit, debug, info, warn};
 use fastcat::fconcat;
 use rusqlite::Connection;
 use tokio::fs;
@@ -53,28 +53,41 @@ pub async fn extract_db(
 
     info!(table = table_names.len(), "Found tables in database");
 
+    let progress = Progress::start(
+        filename,
+        options.mode.label(),
+        ProgressUnit::Count,
+        table_names.len() as u64
+    );
+
     let mut writes: Vec<(PathBuf, Vec<u8>)> = Vec::with_capacity(table_names.len());
 
     for table_name in &table_names {
         let blobs = match query_table_bytes(&conn, table_name) {
             Ok(blobs) if blobs.is_empty() => {
                 warn!(table_name, "Table is empty, skipping");
+                progress.advance(1);
                 continue;
             }
             Ok(blobs) => blobs,
             Err(e) => {
                 warn!(table = table_name, error = %e, "Failed to query table");
+                progress.advance(1);
                 continue;
             }
         };
 
         if options.flatbuffer && dump_db_table(&dir, table_name, &blobs, options.output).await? {
+            progress.advance(1);
             continue;
         }
 
         let combined = blobs.concat();
         writes.push((dir.join(fconcat!(table_name, ".bytes")), combined));
+        progress.advance(1);
     }
+
+    progress.finish();
 
     let tasks: Vec<_> = writes
         .into_iter()

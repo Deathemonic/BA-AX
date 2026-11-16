@@ -19,6 +19,15 @@ pub enum ExtractionMode {
     Packs
 }
 
+impl ExtractionMode {
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::MediaResources | Self::Packs => "Extracting",
+            Self::Tables => "Dumping"
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ExtractOptions<'a> {
     pub mode: ExtractionMode,

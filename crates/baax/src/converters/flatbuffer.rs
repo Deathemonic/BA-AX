@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use baad_utils::info;
+use baad_utils::{Progress, ProgressUnit, info};
 use tokio::fs;
 
 use crate::converters::output::OutputFormat;
@@ -23,9 +23,15 @@ pub async fn convert_flatbuffer(
     fs::create_dir_all(output).await?;
 
     let mut bytes = fs::read(input).await?;
+    let total = bytes.len() as u64;
+    let progress = Progress::start(filename, "Converting", ProgressUnit::Bytes, total);
+
     if !dump(output, filename, &mut bytes, format).await? {
         return Err(ExtractError::UnsupportedFileType);
     }
+
+    progress.advance(total);
+    progress.finish();
 
     info!(success = true, filename, "Converted flatbuffer");
     Ok(())

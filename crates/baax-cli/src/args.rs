@@ -138,7 +138,7 @@ pub struct TableArgs {
     pub flatbuffers: Option<PathBuf>,
 
     /// Output format for decoded tables
-    #[arg(long, value_name = "FORMAT", default_value = "json", requires = "flatbuffer")]
+    #[arg(long, value_name = "FORMAT", default_value = "json", requires = "flatbuffers")]
     pub format: DataFormat
 }
 

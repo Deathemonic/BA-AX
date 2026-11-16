@@ -2,7 +2,7 @@ use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::Path;
 
-use baad_utils::info;
+use baad_utils::{Progress, ProgressUnit, info};
 use fastcat::fconcat;
 use tokio::fs;
 use zip::write::SimpleFileOptions;
@@ -31,12 +31,17 @@ pub async fn convert_pack(
     let mut zip = ZipWriter::new(file);
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
 
+    let progress = Progress::start(filename, "Packing", ProgressUnit::Bytes, 0);
+
     for (name, data) in pack.entries() {
         zip.start_file(name, options)?;
         zip.write_all(data)?;
+        progress.advance(data.len() as u64);
     }
 
     zip.finish()?;
+
+    progress.finish();
 
     info!(success = true, filename, "Converted pack");
     Ok(())
