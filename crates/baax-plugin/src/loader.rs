@@ -21,8 +21,8 @@ struct FfiResult {
 }
 
 type ResolveFn = unsafe extern "C" fn(*const c_char) -> *mut c_char;
-type DumpTableFn = unsafe extern "C" fn(*const c_char, *mut u8, usize) -> FfiResult;
-type DumpRowsFn =
+type UnpackTableFn = unsafe extern "C" fn(*const c_char, *mut u8, usize) -> FfiResult;
+type UnpackRowsFn =
     unsafe extern "C" fn(*const c_char, *const *const u8, *const usize, usize) -> FfiResult;
 type VisitTableFn = unsafe extern "C" fn(*const c_char, *mut u8, usize, *const Sink) -> FfiResult;
 type VisitRowsFn = unsafe extern "C" fn(
@@ -46,8 +46,8 @@ pub struct Api {
     _plugin: PathBuf,
     resolve_table: ResolveFn,
     resolve_row: ResolveFn,
-    dump_table: DumpTableFn,
-    dump_rows: DumpRowsFn,
+    unpack_table: UnpackTableFn,
+    unpack_rows: UnpackRowsFn,
     free: FreeFn,
     version: VersionFn,
     sink: Option<SinkApi>
@@ -63,8 +63,14 @@ impl Api {
         Ok(Self {
             resolve_table: unsafe { symbol(&library, b"baax_resolve_table\0") }?,
             resolve_row: unsafe { symbol(&library, b"baax_resolve_row\0") }?,
-            dump_table: unsafe { symbol(&library, b"baax_dump_table\0") }?,
-            dump_rows: unsafe { symbol(&library, b"baax_dump_rows\0") }?,
+            unpack_table: unsafe {
+                symbol(&library, b"baax_unpack_table\0")
+                    .or_else(|_| symbol(&library, b"baax_dump_table\0"))
+            }?,
+            unpack_rows: unsafe {
+                symbol(&library, b"baax_unpack_rows\0")
+                    .or_else(|_| symbol(&library, b"baax_dump_rows\0"))
+            }?,
             free: unsafe { symbol(&library, b"baax_free_string\0") }?,
             version: unsafe { symbol(&library, b"baax_version\0") }?,
             sink: unsafe { load_sink(&library) }?,
@@ -90,19 +96,20 @@ impl Api {
         self.resolve(table_name, self.resolve_row)
     }
 
-    pub fn dump_table(&self, table: &str, bytes: &mut [u8]) -> Result<String, FfiError> {
+    pub fn unpack_table(&self, table: &str, bytes: &mut [u8]) -> Result<String, FfiError> {
         let table = CString::new(table)?;
-        let result = unsafe { (self.dump_table)(table.as_ptr(), bytes.as_mut_ptr(), bytes.len()) };
+        let result =
+            unsafe { (self.unpack_table)(table.as_ptr(), bytes.as_mut_ptr(), bytes.len()) };
 
         self.result(&result)
     }
 
-    pub fn dump_rows(&self, row_type: &str, blobs: &[&[u8]]) -> Result<String, FfiError> {
+    pub fn unpack_rows(&self, row_type: &str, blobs: &[&[u8]]) -> Result<String, FfiError> {
         let row_type = CString::new(row_type)?;
         let (pointers, lengths) = split(blobs);
 
         let result = unsafe {
-            (self.dump_rows)(row_type.as_ptr(), pointers.as_ptr(), lengths.as_ptr(), blobs.len())
+            (self.unpack_rows)(row_type.as_ptr(), pointers.as_ptr(), lengths.as_ptr(), blobs.len())
         };
 
         self.result(&result)

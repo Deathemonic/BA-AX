@@ -68,7 +68,7 @@ fn table_output(
     format: OutputFormat
 ) -> Result<Output, FfiError> {
     if !sinkable(api, format)? {
-        return api.dump_table(table, bytes).map(Output::Json);
+        return api.unpack_table(table, bytes).map(Output::Json);
     }
 
     let mut sheet = Sheet::new();
@@ -84,7 +84,7 @@ fn rows_output(
     format: OutputFormat
 ) -> Result<Output, FfiError> {
     if !sinkable(api, format)? {
-        return api.dump_rows(row_type, rows).map(Output::Json);
+        return api.unpack_rows(row_type, rows).map(Output::Json);
     }
 
     let mut sheet = Sheet::new();
